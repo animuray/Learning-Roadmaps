@@ -161,6 +161,8 @@ lab_traefik() { kubectl -n kube-system get svc traefik -o jsonpath='{.spec.clust
 ```bash setup
 lab_knode
 lab_kns lab-ing
+# хост shop.lab занят и в практике «приложение в кластере» — убираем её Ingress, чтобы Traefik не смешивал их
+kubectl -n lab-shop delete ingress --all >/dev/null 2>&1; true
 for app in web api; do
   kubectl -n lab-ing create deployment $app --image=hashicorp/http-echo:1.0 --port=5678 -- /http-echo "-text=$app page" >/dev/null
   kubectl -n lab-ing expose deployment $app --port=80 --target-port=5678 >/dev/null

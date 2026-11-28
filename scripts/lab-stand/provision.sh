@@ -26,7 +26,8 @@ apt-get install -y -q --no-install-recommends \
     docker.io docker-compose-v2 docker-buildx \
     postgresql postgresql-client redis-server redis-tools \
     prometheus prometheus-node-exporter prometheus-alertmanager \
-    ansible rabbitmq-server nodejs npm s3cmd
+    ansible rabbitmq-server nodejs npm s3cmd \
+    frr frr-pythontools isc-dhcp-client busybox
 
 # Terraform и Vault — из репозитория HashiCorp
 if ! command -v terraform >/dev/null; then
@@ -39,7 +40,8 @@ fi
 apt-get clean
 
 # Службы, которые нужны только своим лабораториям, не держим запущенными: их стартует подготовка задачи.
-for s in rabbitmq-server prometheus prometheus-alertmanager prometheus-node-exporter fail2ban vault; do
+# frr — для курса по сетям: экземпляры запускаются в пространствах имён задач, общая служба не нужна
+for s in rabbitmq-server prometheus prometheus-alertmanager prometheus-node-exporter fail2ban vault frr; do
     systemctl disable --now "$s" >/dev/null 2>&1 || true
 done
 
@@ -124,14 +126,19 @@ chown -R student:student /home/student/.ssh
 
 # sshd: только по ключу, свой порт. В 24.04 sshd запускается через ssh.socket,
 # который игнорирует Port из конфига, — переключаемся на обычную службу.
+# Порт 2222 нужен всегда: в задачах про SSH «сервер» — сам стенд на localhost:2222.
+EXTRA_PORT=""
+[ "$PORT" != 2222 ] && EXTRA_PORT="Port 2222"
 cat > /etc/ssh/sshd_config.d/lab.conf <<EOF
 Port $PORT
+$EXTRA_PORT
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin prohibit-password
 EOF
-systemctl disable ssh.socket >/dev/null 2>&1 || true
+systemctl disable --now ssh.socket >/dev/null 2>&1 || true
 systemctl enable ssh.service >/dev/null 2>&1
+systemctl restart ssh.service 2>/dev/null || true
 
 # Подготовка и проверка задач работают от root с репозиториями ученика, в том числе через push
 # в локальный bare-репозиторий: для него переменные GIT_CONFIG_* не действуют, нужен системный конфиг.
