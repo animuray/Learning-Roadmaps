@@ -29,6 +29,9 @@ export async function SiteHeader({ theme }: { theme: Theme }) {
           <Link href="/roadmaps" className="hover:text-fg">
             Каталог
           </Link>
+          <Link href="/practice" className="hover:text-fg">
+            Практика
+          </Link>
           <Link href="/leaderboard" className="hover:text-fg">
             Лидеры
           </Link>

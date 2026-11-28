@@ -11,13 +11,24 @@ type Status = "idle" | "connecting" | "open" | "closed";
 /**
  * Терминал учебного стенда: xterm.js ↔ WebSocket ↔ lab-runner ↔ SSH.
  * Открывается по кнопке, чтобы не держать сессию на стенде при каждом просмотре темы.
+ * autoConnect — подключиться сразу при появлении (терминал под задачей после «Начать задачу»).
  */
-export function LabTerminal({ roadmap, topic, disabled }: { roadmap: string; topic: string; disabled?: boolean }) {
+export function LabTerminal({
+  roadmap,
+  topic,
+  disabled,
+  autoConnect,
+}: {
+  roadmap: string;
+  topic: string;
+  disabled?: boolean;
+  autoConnect?: boolean;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const fit = useRef<{ fit(): void } | null>(null);
   const ws = useRef<WebSocket | null>(null);
-  const [status, setStatus] = useState<Status>("idle");
+  const [status, setStatus] = useState<Status>(autoConnect && !disabled ? "connecting" : "idle");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -73,6 +84,14 @@ export function LabTerminal({ roadmap, topic, disabled }: { roadmap: string; top
       setError(e instanceof Error ? e.message : String(e));
     }
   }
+
+  // Таймер, а не прямой вызов: в StrictMode эффект выполняется дважды, и первый вызов отменяется.
+  useEffect(() => {
+    if (!autoConnect || disabled) return;
+    const id = setTimeout(() => void open(), 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- подключаемся один раз при появлении
+  }, []);
 
   return (
     <div className="mt-4 overflow-hidden rounded-xl border border-line bg-[#0d1117]">

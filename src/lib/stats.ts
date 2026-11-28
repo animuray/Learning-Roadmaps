@@ -3,6 +3,7 @@ import { and, desc, eq, gte, inArray, sql, sum, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   activities,
+  incidentSolves,
   labSolves,
   practiceChecks,
   quizAttempts,
@@ -15,10 +16,10 @@ import { startOfUtcDay } from "./progress";
 
 /**
  * Что считается занятием (серии дней, «дней занятий», тепловая карта): только пройденное —
- * сданный тест, решённая задача лаборатории или SQL-тренажёра, ответы в «Повторении».
+ * сданный тест, решённая задача лаборатории, SQL-тренажёра или кейс «Практики», ответы в «Повторении».
  * Открыть тему, сохранить ссылку или заметку, неудачно сдать тест — не занятие.
  */
-const STUDY_TYPES = ["pass", "lab", "sql", "review"] as const;
+const STUDY_TYPES = ["pass", "lab", "sql", "review", "incident"] as const;
 const isStudy = inArray(activities.type, [...STUDY_TYPES]);
 
 export function dayKey(d: Date): string {
@@ -83,6 +84,8 @@ function userMetrics(where: SQL) {
         + (select count(*) from ${sqlSolves} where ${sqlSolves.userId} = ${outerUserId})
         + (select count(*) from ${labSolves} where ${labSolves.userId} = ${outerUserId}))`.mapWith(Number),
       materials: sql<number>`(select count(*) from ${userMaterials} where ${userMaterials.userId} = ${outerUserId})`.mapWith(Number),
+      incidents: sql<number>`(select count(*) from ${incidentSolves} where ${incidentSolves.userId} = ${outerUserId})`.mapWith(Number),
+      incidentPoints: sql<number>`(select coalesce(sum(${incidentSolves.points}), 0) from ${incidentSolves} where ${incidentSolves.userId} = ${outerUserId})`.mapWith(Number),
     })
     .from(users)
     .where(where);
@@ -94,6 +97,9 @@ export type UserTotals = {
   correctAnswers: number;
   practiceDone: number;
   materials: number;
+  /** Решённые кейсы «Практики» и очки за них (зависят от критичности кейса). */
+  incidents: number;
+  incidentPoints: number;
 };
 
 export async function getTotals(userId: string): Promise<UserTotals> {
@@ -104,16 +110,24 @@ export async function getTotals(userId: string): Promise<UserTotals> {
     correctAnswers: row?.correctAnswers ?? 0,
     practiceDone: row?.practiceDone ?? 0,
     materials: row?.materials ?? 0,
+    incidents: row?.incidents ?? 0,
+    incidentPoints: row?.incidentPoints ?? 0,
   };
 }
 
-/** Очки за каждую метрику в рейтинге: за изученную тему больше, чем за сохранённую ссылку. */
-export const SCORE_WEIGHTS: Record<keyof UserTotals, number> = {
+type ScoredKey = Exclude<keyof UserTotals, "incidents">;
+
+/**
+ * Очки за каждую метрику в рейтинге: за изученную тему больше, чем за сохранённую ссылку.
+ * Инциденты «Практики» приносят больше всего — 20–50 очков за кейс (SEVERITY_POINTS), они уже в incidentPoints.
+ */
+export const SCORE_WEIGHTS: Record<ScoredKey, number> = {
   topicsPassed: 10,
   testsPassed: 5,
   practiceDone: 3,
   correctAnswers: 1,
   materials: 1,
+  incidentPoints: 1,
 };
 
 /** «1 очко», «3 очка», «5 очков». */
@@ -126,7 +140,7 @@ export function points(n: number): string {
 }
 
 export function totalScore(t: UserTotals): number {
-  return (Object.keys(SCORE_WEIGHTS) as (keyof UserTotals)[]).reduce((s, k) => s + t[k] * SCORE_WEIGHTS[k], 0);
+  return (Object.keys(SCORE_WEIGHTS) as ScoredKey[]).reduce((s, k) => s + t[k] * SCORE_WEIGHTS[k], 0);
 }
 
 export type LeaderboardRow = UserTotals & {

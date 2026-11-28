@@ -14,6 +14,7 @@ import {
   Medal,
   Send,
   Settings,
+  Siren,
   Target,
   Trophy,
 } from "lucide-react";
@@ -91,6 +92,9 @@ export default async function ProfilePage({ params }: PageProps<"/u/[handle]">) 
           {user.bio && <p className="mt-3 whitespace-pre-line text-sm">{user.bio}</p>}
 
           <ul className="mt-5 space-y-2.5 text-sm">
+            <li className="flex items-center gap-2">
+              <Siren className="size-4 text-muted" /> <b>{totals.incidents}</b> инцидентов решено
+            </li>
             <li className="flex items-center gap-2">
               <BookCheck className="size-4 text-muted" /> <b>{totals.topicsPassed}</b> тем изучено
             </li>

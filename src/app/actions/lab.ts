@@ -3,10 +3,11 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { labSolves } from "@/db/schema";
+import { incidentSolves, labSolves } from "@/db/schema";
 import { getRoadmap, getTopic } from "@/lib/content";
 import { canUseLab, checkTask, labConfig, standFor, startTask, terminalToken } from "@/lib/lab";
 import { computeStates, getRoadmapProgress, logActivity, markStarted } from "@/lib/progress";
+import { getCase, PRACTICE } from "@/lib/practice";
 import { getCurrentUser } from "@/lib/session";
 
 const topicSchema = z.object({
@@ -15,13 +16,22 @@ const topicSchema = z.object({
 });
 const taskSchema = topicSchema.extend({ taskKey: z.string().min(1).max(50) });
 
-/** Общие проверки: пользователь, доступ к стендам, тема открыта, в ней есть лаборатория. */
+/**
+ * Общие проверки: пользователь, доступ к стендам, тема открыта, в ней есть лаборатория.
+ * Кейсы «Практики» адресуются как roadmap = "practice", topic = slug кейса; они открыты всем.
+ */
 async function loadLab(input: z.infer<typeof topicSchema>) {
   const user = await getCurrentUser();
   if (!user) throw new Error("Нужно войти, чтобы работать в терминале");
   const config = labConfig();
   if (!config) throw new Error("Лаборатория на этом сервере не настроена");
   if (!canUseLab(user)) throw new Error("Терминал доступен только пользователям из списков LAB_ALLOWED_USERS и LAB_ALLOWED_EMAILS");
+
+  if (input.roadmap === PRACTICE) {
+    const lab = getCase(input.topic)?.lab;
+    if (!lab) throw new Error("Кейс не найден");
+    return { user, config, lab, stand: standFor(config, user) };
+  }
 
   const roadmap = getRoadmap(input.roadmap);
   const topic = roadmap ? getTopic(input.roadmap, input.topic) : null;
@@ -64,6 +74,15 @@ export async function checkLabTask(input: z.infer<typeof taskSchema>): Promise<L
   if (!task) throw new Error("Задача не найдена. Обновите страницу.");
 
   const result = await checkTask(stand, lab, task);
+  if (data.roadmap === PRACTICE) {
+    const solved = result.passed && (await solveIncident(user.id, data.topic));
+    return {
+      ...result,
+      reviewHtml: result.passed ? task.reviewHtml : null,
+      solvedCount: solved ? 1 : 0,
+      taskCount: 1,
+    };
+  }
   if (result.passed) {
     const inserted = await db
       .insert(labSolves)
@@ -88,4 +107,17 @@ export async function checkLabTask(input: z.infer<typeof taskSchema>): Promise<L
     solvedCount: lab.tasks.filter((t) => solved.has(t.key)).length,
     taskCount: lab.tasks.length,
   };
+}
+
+/** Записать решённый кейс (один раз) с очками по его критичности. Возвращает true — кейс решён. */
+async function solveIncident(userId: string, slug: string): Promise<boolean> {
+  const c = getCase(slug);
+  if (!c) return false;
+  const inserted = await db
+    .insert(incidentSolves)
+    .values({ userId, caseSlug: c.slug, points: c.points })
+    .onConflictDoNothing()
+    .returning();
+  if (inserted.length) await logActivity(userId, "incident", { topic: c.slug });
+  return true;
 }

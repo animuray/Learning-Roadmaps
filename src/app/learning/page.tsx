@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Archive, ArchiveRestore, ArrowRight, Check, Flame } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowRight, Check, Flame, Siren } from "lucide-react";
 import { archiveLearning } from "@/app/actions/enrollment";
 import { getRoadmap, isCourseHidden } from "@/lib/content";
 import { getEnrollments } from "@/lib/enrollment";
+import { getCases } from "@/lib/practice";
 import { buildView } from "@/lib/roadmap-view";
 import { requireUser } from "@/lib/session";
-import { dayKey, getActivityByDay, getStreaks, getTotals } from "@/lib/stats";
+import { dayKey, getActivityByDay, getStreaks, getTotals, points } from "@/lib/stats";
 import { ProgressBar } from "@/components/progress-bar";
 
 export const metadata: Metadata = { title: "Моё обучение" };
@@ -64,6 +65,7 @@ export default async function LearningPage() {
   const active = items.filter((i) => i.enrollment.status === "active");
   const archived = items.filter((i) => i.enrollment.status === "archived");
   const current = active[0];
+  const practiceTotal = getCases().length;
 
   const week = currentWeek();
   const today = dayKey(new Date());
@@ -160,6 +162,25 @@ export default async function LearningPage() {
           </div>
         </section>
       </div>
+
+      <Link
+        href="/practice"
+        className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-surface p-5 hover:border-accent/60"
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-red-500/15 text-red-500">
+          <Siren className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Практика: разбор инцидентов</span>
+          <span className="block text-sm text-muted">
+            Решено {totals.incidents} из {practiceTotal} · {totals.incidentPoints} {points(totals.incidentPoints)} · аварии
+            на сервере, которые чинят в терминале
+          </span>
+        </span>
+        <span className="inline-flex items-center gap-1 text-sm font-medium text-accent">
+          {totals.incidents ? "Продолжить" : "Попробовать"} <ArrowRight className="size-4" />
+        </span>
+      </Link>
 
       {active.length > 0 && (
         <section className="mt-10">

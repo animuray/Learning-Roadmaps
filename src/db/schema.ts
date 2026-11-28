@@ -156,7 +156,7 @@ export const activities = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     type: text("type")
-      .$type<"read" | "quiz" | "pass" | "practice" | "material" | "note" | "sql" | "lab" | "review">()
+      .$type<"read" | "quiz" | "pass" | "practice" | "material" | "note" | "sql" | "lab" | "review" | "incident">()
       .notNull(),
     roadmap: text("roadmap"),
     topic: text("topic"),
@@ -243,6 +243,20 @@ export const labSolves = pgTable(
     createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.roadmap, t.topic, t.taskKey] })],
+);
+
+/** Решённые кейсы «Практики» (инциденты на стенде). points — очки на момент решения, по критичности кейса. */
+export const incidentSolves = pgTable(
+  "incident_solve",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    caseSlug: text("case_slug").notNull(),
+    points: integer("points").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.caseSlug] })],
 );
 
 /**

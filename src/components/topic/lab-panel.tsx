@@ -21,6 +21,8 @@ export function LabPanel({
   solved,
   disabled,
   unavailable,
+  successText = "Задача решена!",
+  hideCounter,
 }: {
   roadmap: string;
   topic: string;
@@ -29,6 +31,9 @@ export function LabPanel({
   disabled?: boolean;
   /** Причина, по которой терминал недоступен (не настроен, нет доступа). */
   unavailable?: string | null;
+  successText?: string;
+  /** Не показывать «Решено N из M» — для кейса «Практики» с одной задачей. */
+  hideCounter?: boolean;
 }) {
   const [done, setDone] = useState<Set<string>>(() => new Set(solved));
   const [open, setOpen] = useState<string | null>(tasks.find((t) => !solved.includes(t.key))?.key ?? tasks[0]?.key);
@@ -71,14 +76,16 @@ export function LabPanel({
         <div className="mt-4 rounded-xl border border-line bg-surface-2 p-4 text-sm text-muted">{unavailable}</div>
       )}
 
-      <div className="mb-3 mt-5 flex items-center justify-between text-sm">
-        <span className="text-muted">
-          Решено {count} из {tasks.length}
-        </span>
-        <span className="text-xs text-muted">проверяется результат, а не конкретные команды</span>
-      </div>
+      {!hideCounter && (
+        <div className="mb-3 mt-5 flex items-center justify-between text-sm">
+          <span className="text-muted">
+            Решено {count} из {tasks.length}
+          </span>
+          <span className="text-xs text-muted">проверяется результат, а не конкретные команды</span>
+        </div>
+      )}
 
-      <ul className="space-y-3">
+      <ul className={clsx("space-y-3", hideCounter && "mt-4")}>
         {tasks.map((task, i) => {
           const isOpen = open === task.key;
           const isDone = done.has(task.key);
@@ -165,7 +172,7 @@ export function LabPanel({
                   )}
 
                   {terminalFor === task.key && !blocked && (
-                    <LabTerminal key={task.key} roadmap={roadmap} topic={topic} disabled={disabled} />
+                    <LabTerminal key={task.key} roadmap={roadmap} topic={topic} disabled={disabled} autoConnect />
                   )}
 
                   {show === "hint" && task.hint && (
@@ -191,7 +198,7 @@ export function LabPanel({
                       )}
                     >
                       <div className={clsx("text-sm font-medium", res.passed ? "text-passed" : "text-fg")}>
-                        {res.passed ? "Задача решена!" : "Пока не получилось."}
+                        {res.passed ? successText : "Пока не получилось."}
                       </div>
                       {res.output && <pre className="mt-2 whitespace-pre-wrap font-mono text-xs">{res.output}</pre>}
                       {res.notes.length > 0 && <SolutionNotes notes={res.notes} />}

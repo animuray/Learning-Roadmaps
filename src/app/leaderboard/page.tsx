@@ -5,6 +5,7 @@ import { Medal } from "lucide-react";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/session";
+import { SEVERITY_POINTS } from "@/lib/practice";
 import { getLeaderboard, points, SCORE_WEIGHTS } from "@/lib/stats";
 import { Avatar } from "@/components/avatar";
 
@@ -15,6 +16,7 @@ const SHOWN = 100;
 const MEDAL: Record<number, string> = { 1: "text-yellow-500", 2: "text-zinc-400", 3: "text-amber-700" };
 
 const COLUMNS = [
+  { key: "incidents", label: "Инциденты", title: "кейсов «Практики» решено" },
   { key: "topicsPassed", label: "Темы", title: "тем изучено", rule: "Изученная тема" },
   { key: "testsPassed", label: "Тесты", title: "тестов сдано", rule: "Сданный тест" },
   { key: "correctAnswers", label: "Ответы", title: "верных ответов", rule: "Верный ответ в тесте" },
@@ -112,11 +114,21 @@ export default async function LeaderboardPage() {
       <div className="mt-6 text-sm text-muted">
         <div className="font-medium text-fg">Как считаются очки</div>
         <ul className="mt-2 grid gap-1 sm:grid-cols-2">
-          {COLUMNS.map((c) => (
-            <li key={c.key}>
-              {c.rule} — <b className="text-fg">{SCORE_WEIGHTS[c.key]}</b> {points(SCORE_WEIGHTS[c.key])}
-            </li>
-          ))}
+          <li>
+            Решённый инцидент в{" "}
+            <Link href="/practice" className="text-accent hover:underline">
+              «Практике»
+            </Link>{" "}
+            — <b className="text-fg">{SEVERITY_POINTS.low}–{SEVERITY_POINTS.critical}</b> очков, по критичности
+          </li>
+          {COLUMNS.map(
+            (c) =>
+              "rule" in c && (
+                <li key={c.key}>
+                  {c.rule} — <b className="text-fg">{SCORE_WEIGHTS[c.key]}</b> {points(SCORE_WEIGHTS[c.key])}
+                </li>
+              ),
+          )}
         </ul>
         <p className="mt-2">
           Практические задания — пункты «Практики», задачи SQL-тренажёра и лабораторий. Тест засчитывается один раз,
