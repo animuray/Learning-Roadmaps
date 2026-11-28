@@ -9,8 +9,10 @@ import {
   cleanRel,
   contentExists,
   deleteContent,
+  listContentFiles,
   readContent,
   resetContent,
+  restoreCourse as restoreCourseFiles,
   setCourseHidden,
   writeContent,
 } from "@/lib/content/files";
@@ -80,6 +82,28 @@ export async function createCourse(_prev: FormState, formData: FormData): Promis
   );
   invalidateContentCache();
   redirect(`/admin/courses/${slug}`);
+}
+
+/**
+ * Удалить курс целиком. Подтверждение — адрес курса, введённый вручную. Файлы из админки стираются,
+ * файлы из репозитория помечаются удалёнными (курс можно восстановить). Прогресс учеников в базе остаётся.
+ */
+export async function deleteCourse(slug: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  if (String(formData.get("confirm") ?? "").trim() !== slug) return { error: "Введите адрес курса точно — так подтверждается удаление" };
+  const files = listContentFiles(`roadmaps/${slug}`);
+  if (!files.length) return { error: "Курс не найден" };
+  for (const f of files) deleteContent(f);
+  setCourseHidden(slug, false);
+  invalidateContentCache();
+  redirect("/admin");
+}
+
+export async function restoreCourse(slug: string) {
+  await requireAdmin();
+  restoreCourseFiles(slug);
+  invalidateContentCache();
+  refresh();
 }
 
 /* -------------------------------- файлы -------------------------------- */

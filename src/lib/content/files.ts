@@ -125,6 +125,22 @@ export function resetContent(rel: string) {
   if (del.delete(rel)) writeJson(DELETED_FILE, [...del]);
 }
 
+/** Курсы из репозитория, удалённые в админке (их roadmap.md помечен удалённым) — их можно восстановить. */
+export function deletedCourses(): string[] {
+  return [...deleted()]
+    .map((rel) => rel.match(/^roadmaps\/([^/]+)\/roadmap\.md$/)?.[1])
+    .filter((s): s is string => !!s)
+    .sort();
+}
+
+/** Восстановить удалённые файлы курса из репозитория. */
+export function restoreCourse(slug: string) {
+  const del = deleted();
+  const prefix = `roadmaps/${slug}/`;
+  for (const rel of [...del]) if (rel.startsWith(prefix)) del.delete(rel);
+  writeJson(DELETED_FILE, [...del]);
+}
+
 /* ------------------------------- настройки курсов ------------------------------- */
 
 type Settings = { hidden?: string[] };

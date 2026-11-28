@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Eye, EyeOff, LogOut, Pencil } from "lucide-react";
-import { adminLogout, setHidden } from "@/app/actions/admin";
+import { adminLogout, restoreCourse, setHidden } from "@/app/actions/admin";
 import { requireAdmin } from "@/lib/admin";
 import { getAllRoadmaps } from "@/lib/content";
-import { fileState, hiddenCourses, listContentFiles } from "@/lib/content/files";
+import { deletedCourses, fileState, hiddenCourses, listContentFiles } from "@/lib/content/files";
 import { CreateCourseForm } from "@/components/admin/forms";
 
 export const metadata: Metadata = { title: "Админка" };
@@ -75,6 +75,22 @@ export default async function AdminPage() {
           </li>
         ))}
       </ul>
+
+      {deletedCourses().length > 0 && (
+        <>
+          <h2 className="mt-10 text-lg font-semibold">Удалённые курсы из репозитория</h2>
+          <ul className="mt-3 space-y-2">
+            {deletedCourses().map((slug) => (
+              <li key={slug} className="flex items-center gap-4 rounded-2xl border border-line bg-surface px-4 py-3 text-sm">
+                <span className="flex-1 font-mono">/{slug}</span>
+                <form action={restoreCourse.bind(null, slug)}>
+                  <button className="rounded-lg border border-line px-3 py-1.5 hover:bg-surface-2">Восстановить</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h2 className="mt-10 text-lg font-semibold">Новый курс</h2>
       <div className="mt-3 rounded-2xl border border-line bg-surface p-5">

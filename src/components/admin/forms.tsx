@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { adminLogin, createCourse, createTopic, saveFile, type SaveState } from "@/app/actions/admin";
+import { adminLogin, createCourse, createTopic, deleteCourse, saveFile, type SaveState } from "@/app/actions/admin";
 
 const input = "w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent";
 const primary =
@@ -59,6 +59,37 @@ export function CreateTopicForm({ slug, sections }: { slug: string; sections: st
           {pending ? "Создаю…" : "Добавить тему"}
         </button>
       </div>
+    </form>
+  );
+}
+
+/** Удаление курса: кнопка активна, только когда введён адрес курса. */
+export function DeleteCourseForm({ slug, title }: { slug: string; title: string }) {
+  const [state, action, pending] = useActionState(deleteCourse.bind(null, slug), null);
+  const [confirm, setConfirm] = useState("");
+  return (
+    <form action={action} className="space-y-3">
+      <p className="text-sm">
+        Курс «{title}» пропадёт из каталога и «Моего обучения». Прогресс учеников в базе сохранится. Курс из репозитория
+        можно будет восстановить, созданный в админке — удаляется насовсем.
+      </p>
+      <label className="block text-sm">
+        Для подтверждения введите адрес курса <code className="rounded bg-surface-2 px-1">{slug}</code>
+        <input
+          name="confirm"
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          autoComplete="off"
+          className={`${input} mt-1`}
+        />
+      </label>
+      {state?.error && <p className="text-sm text-danger">{state.error}</p>}
+      <button
+        disabled={pending || confirm.trim() !== slug}
+        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        {pending ? "Удаляю…" : "Удалить курс"}
+      </button>
     </form>
   );
 }

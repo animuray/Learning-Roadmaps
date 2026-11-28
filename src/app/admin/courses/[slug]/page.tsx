@@ -5,7 +5,7 @@ import { FileText } from "lucide-react";
 import { requireAdmin } from "@/lib/admin";
 import { getRoadmap } from "@/lib/content";
 import { contentExists, fileState, listContentFiles, readContent } from "@/lib/content/files";
-import { CreateTopicForm } from "@/components/admin/forms";
+import { CreateTopicForm, DeleteCourseForm } from "@/components/admin/forms";
 
 export const metadata: Metadata = { title: "Курс — админка" };
 
@@ -70,6 +70,11 @@ export default async function AdminCoursePage({ params }: PageProps<"/admin/cour
       <p className="mt-1 text-sm text-muted">Создаётся файл с шаблоном (конспект, практика, тест) и ссылка на него в выбранном разделе.</p>
       <div className="mt-3 rounded-2xl border border-line bg-surface p-5">
         <CreateTopicForm slug={slug} sections={sections} />
+      </div>
+
+      <h2 className="mt-10 text-lg font-semibold text-red-500">Удалить курс</h2>
+      <div className="mt-3 rounded-2xl border border-red-500/40 bg-surface p-5">
+        <DeleteCourseForm slug={slug} title={roadmap?.title ?? slug} />
       </div>
     </div>
   );
