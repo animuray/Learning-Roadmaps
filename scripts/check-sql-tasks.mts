@@ -8,14 +8,14 @@
  *   и так возвращает строки).
  * Задачи без решения отмечаются предупреждением: их нечем проверить.
  */
-import { getRoadmaps, getTopic } from "../src/lib/content";
+import { getAllRoadmaps, getTopic } from "../src/lib/content";
 import { runSqlTask } from "../src/lib/sql-practice";
 
 const only = process.argv[2];
 let problems = 0;
 let checked = 0;
 
-for (const roadmap of getRoadmaps()) {
+for (const roadmap of getAllRoadmaps()) {
   if (only && roadmap.slug !== only) continue;
   for (const t of roadmap.topics) {
     const topic = getTopic(roadmap.slug, t.slug);

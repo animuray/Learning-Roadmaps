@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, GraduationCap, Lock } from "lucide-react";
 import { startLearning } from "@/app/actions/enrollment";
-import { getRoadmap } from "@/lib/content";
+import { isAdmin } from "@/lib/admin";
+import { getRoadmap, isCourseHidden } from "@/lib/content";
 import { getEnrollment, touchEnrollment } from "@/lib/enrollment";
 import { getRoadmapView } from "@/lib/roadmap-view";
 import { getCurrentUser } from "@/lib/session";
@@ -19,7 +20,7 @@ export default async function RoadmapPage({ params }: PageProps<"/roadmaps/[road
   const { roadmap: slug } = await params;
   const user = await getCurrentUser();
   const view = await getRoadmapView(slug, user?.id);
-  if (!view) notFound();
+  if (!view || (isCourseHidden(slug) && !(await isAdmin()))) notFound();
   const { roadmap, states, stats, next } = view;
   const enrollment = user ? await getEnrollment(user.id, roadmap.slug) : null;
   const enrolled = enrollment?.status === "active";

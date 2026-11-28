@@ -9,8 +9,8 @@ import { LabTerminal } from "./lab-terminal";
 import { Review, SolutionNotes } from "./solution-feedback";
 
 /**
- * Лаборатория: терминал стенда и список задач. «Начать задачу» готовит стенд,
- * «Проверить» запускает скрипт проверки — он смотрит на результат, а не на команды,
+ * Лаборатория: список задач. «Начать задачу» готовит стенд и открывает терминал под этой
+ * задачей (терминал один — у последней начатой задачи). «Проверить» запускает скрипт проверки — он смотрит на результат, а не на команды,
  * поэтому засчитывается любое рабочее решение. Замечания и разбор объясняют,
  * чем решение отличается от принятого на практике.
  */
@@ -37,6 +37,8 @@ export function LabPanel({
   const [results, setResults] = useState<Record<string, LabCheckResponse | undefined>>({});
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [visible, setVisible] = useState<Record<string, "hint" | "solution" | null>>({});
+  /** Задача, под которой открыт терминал. */
+  const [terminalFor, setTerminalFor] = useState<string | null>(null);
 
   async function run(task: PublicLabTask, action: "start" | "check") {
     setBusy(`${action}:${task.key}`);
@@ -47,6 +49,7 @@ export function LabPanel({
         const r = await startLabTask(input);
         setStarted((s) => ({ ...s, [task.key]: r }));
         setResults((s) => ({ ...s, [task.key]: undefined }));
+        if (r.ok) setTerminalFor(task.key);
       } else {
         const r = await checkLabTask(input);
         setResults((s) => ({ ...s, [task.key]: r }));
@@ -64,10 +67,8 @@ export function LabPanel({
 
   return (
     <div>
-      {unavailable ? (
+      {unavailable && (
         <div className="mt-4 rounded-xl border border-line bg-surface-2 p-4 text-sm text-muted">{unavailable}</div>
-      ) : (
-        <LabTerminal roadmap={roadmap} topic={topic} disabled={disabled} />
       )}
 
       <div className="mb-3 mt-5 flex items-center justify-between text-sm">
@@ -152,9 +153,20 @@ export function LabPanel({
                     )}
                   </div>
                   <p className="mt-2 text-xs text-muted">
-                    «Начать задачу» приводит стенд в исходное состояние для этой задачи. Затем выполните команды в
-                    терминале и нажмите «Проверить».
+                    «Начать задачу» приводит стенд в исходное состояние для этой задачи и открывает терминал ниже.
+                    Выполните в нём команды и нажмите «Проверить».
                   </p>
+
+                  {st && !st.ok && (
+                    <div className="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-400">
+                      Не удалось подготовить стенд.
+                      {st.output && <pre className="mt-2 whitespace-pre-wrap text-xs">{st.output}</pre>}
+                    </div>
+                  )}
+
+                  {terminalFor === task.key && !blocked && (
+                    <LabTerminal key={task.key} roadmap={roadmap} topic={topic} disabled={disabled} />
+                  )}
 
                   {show === "hint" && task.hint && (
                     <div className="mt-3 whitespace-pre-wrap rounded-lg border border-accent/40 bg-accent-soft p-3 text-sm">
@@ -165,18 +177,6 @@ export function LabPanel({
                     <pre className="mt-3 overflow-x-auto rounded-lg bg-surface-2 p-3 text-xs leading-relaxed">
                       <code>{task.solution}</code>
                     </pre>
-                  )}
-
-                  {st && (
-                    <div
-                      className={clsx(
-                        "mt-3 rounded-lg border p-3 text-sm",
-                        st.ok ? "border-line bg-surface-2" : "border-red-500/40 bg-red-500/10 text-red-400",
-                      )}
-                    >
-                      {st.ok ? "Стенд готов к задаче — работайте в терминале." : "Не удалось подготовить стенд."}
-                      {st.output && <pre className="mt-2 whitespace-pre-wrap text-xs">{st.output}</pre>}
-                    </div>
                   )}
 
                   {err && (

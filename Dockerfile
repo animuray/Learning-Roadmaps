@@ -39,6 +39,8 @@ COPY --from=build --chown=node:node /app/content ./content
 COPY --from=build --chown=node:node /app/drizzle ./drizzle
 COPY --from=build --chown=node:node /app/scripts/migrate.mjs ./scripts/migrate.mjs
 COPY --from=build --chown=node:node /app/next.config.ts ./next.config.ts
+# Правки из админки (слой поверх content/) — на постоянном томе, писать в него может node.
+RUN mkdir -p /app/content-overlay && chown node:node /app/content-overlay
 USER node
 EXPOSE 3000
 # При старте применяем миграции, затем запускаем сайт.

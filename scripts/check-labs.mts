@@ -10,7 +10,7 @@
  * Нужен работающий стенд (LAB_SSH_HOST/LAB_SSH_PORT, для разработки — npm run lab:stand:wsl
  * и запущенный npm run lab:runner, который держит WSL-стенд включённым).
  */
-import { getRoadmaps, getTopic } from "../src/lib/content";
+import { getAllRoadmaps, getTopic } from "../src/lib/content";
 import { checkTask, labConfig, startTask } from "../src/lib/lab";
 import { execScript } from "../src/lib/lab/ssh";
 
@@ -23,7 +23,7 @@ if (!config) {
 
 let problems = 0;
 let checked = 0;
-for (const roadmap of getRoadmaps()) {
+for (const roadmap of getAllRoadmaps()) {
   if (onlyRoadmap && roadmap.slug !== onlyRoadmap) continue;
   for (const ref of roadmap.topics) {
     if (topicFilter && !ref.title.toLowerCase().includes(topicFilter.toLowerCase())) continue;

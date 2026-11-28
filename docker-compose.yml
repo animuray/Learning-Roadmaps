@@ -34,6 +34,8 @@ services:
       - ./content:/app/content:ro
       # Ключ для входа на учебный стенд (npm run lab:key): сайт по нему выполняет setup и проверки задач.
       - ./.lab:/app/.lab:ro
+      # Правки курсов из админки: слой поверх content/, переживает пересборку и git pull.
+      - content-overlay:/app/content-overlay
     depends_on:
       db:
         condition: service_healthy
@@ -54,3 +56,4 @@ services:
 
 volumes:
   pgdata:
+  content-overlay:

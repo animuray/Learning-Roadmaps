@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 import { db } from "@/db";
 import { labSolves, practiceChecks, sqlSolves, userMaterials, userNotes } from "@/db/schema";
-import { getRoadmap, getTopic } from "@/lib/content";
+import { isAdmin } from "@/lib/admin";
+import { getRoadmap, getTopic, isCourseHidden } from "@/lib/content";
 import { getEnrollment, touchEnrollment } from "@/lib/enrollment";
 import { canUseLab, labConfig } from "@/lib/lab";
 import { blockingTopic } from "@/lib/progress";
@@ -43,7 +44,7 @@ export default async function TopicPage({ params }: PageProps<"/roadmaps/[roadma
   const user = await getCurrentUser();
   const view = await getRoadmapView(rmSlug, user?.id);
   const topic = getTopic(rmSlug, topicSlug);
-  if (!view || !topic) notFound();
+  if (!view || !topic || (isCourseHidden(rmSlug) && !(await isAdmin()))) notFound();
   // Темы открываются после «Начать обучение» на странице роадмапа (как курс на Stepik).
   if (user) {
     const enrollment = await getEnrollment(user.id, rmSlug);

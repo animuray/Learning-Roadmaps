@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte, sql, sum, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql, sum, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   activities,
@@ -13,29 +13,37 @@ import {
 } from "@/db/schema";
 import { startOfUtcDay } from "./progress";
 
+/**
+ * Что считается занятием (серии дней, «дней занятий», тепловая карта): только пройденное —
+ * сданный тест, решённая задача лаборатории или SQL-тренажёра, ответы в «Повторении».
+ * Открыть тему, сохранить ссылку или заметку, неудачно сдать тест — не занятие.
+ */
+const STUDY_TYPES = ["pass", "lab", "sql", "review"] as const;
+const isStudy = inArray(activities.type, [...STUDY_TYPES]);
+
 export function dayKey(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Сумма «очков активности» по дням (UTC) за последний год. */
+/** Сумма «очков активности» по дням (UTC) за последний год — только занятия (см. STUDY_TYPES). */
 export async function getActivityByDay(userId: string, days = 371): Promise<Map<string, number>> {
   const since = startOfUtcDay(new Date(Date.now() - days * 86_400_000));
   const day = sql<string>`to_char(${activities.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
   const rows = await db
     .select({ day, value: sum(activities.amount).mapWith(Number) })
     .from(activities)
-    .where(and(eq(activities.userId, userId), gte(activities.createdAt, since)))
+    .where(and(eq(activities.userId, userId), isStudy, gte(activities.createdAt, since)))
     .groupBy(day);
   return new Map(rows.map((r) => [r.day, r.value]));
 }
 
-/** Текущая и максимальная серия дней подряд с любой активностью. */
+/** Текущая и максимальная серия дней подряд с занятиями (см. STUDY_TYPES). */
 export async function getStreaks(userId: string) {
   const day = sql<string>`to_char(${activities.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
   const rows = await db
     .selectDistinct({ day })
     .from(activities)
-    .where(eq(activities.userId, userId))
+    .where(and(eq(activities.userId, userId), isStudy))
     .orderBy(day);
   const days = rows.map((r) => r.day);
   let max = 0;

@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import { slugify } from "../translit";
@@ -7,12 +6,12 @@ import { renderMarkdown } from "./markdown";
 import { parseMaterials, parsePractice, parseQuiz, splitNote } from "./parse-topic";
 import { parseLab } from "./parse-lab";
 import { parseSqlTasks } from "./parse-sql-tasks";
+import { contentExists, contentPath, hiddenCourses, listContentDirs, listContentFiles, readContent } from "./files";
 import type { Material, Roadmap, RoadmapMode, Section, Topic, TopicRef } from "./types";
 
 export * from "./types";
 
-export const CONTENT_DIR = path.join(process.cwd(), "content");
-const ROADMAPS_DIR = path.join(CONTENT_DIR, "roadmaps");
+export { CONTENT_DIR } from "./files";
 const ROADMAP_FILE = "roadmap.md";
 
 /**
@@ -26,6 +25,18 @@ let cacheBornAt = Date.now();
 const roadmapCache = new Map<string, Roadmap | null>();
 const topicCache = new Map<string, Topic | null>();
 
+/** Сбросить кеш сразу — после правок в админке. */
+export function invalidateContentCache() {
+  roadmapCache.clear();
+  topicCache.clear();
+  cacheBornAt = Date.now();
+}
+
+/** Курс скрыт в админке: не показывается в каталоге, а ученикам открывается как «не найдено». */
+export function isCourseHidden(slug: string): boolean {
+  return hiddenCourses().has(slug);
+}
+
 function freshCache() {
   if (Date.now() - cacheBornAt > CACHE_TTL_MS) {
     roadmapCache.clear();
@@ -38,27 +49,15 @@ function freshCache() {
 /* Заметки                                                             */
 /* ------------------------------------------------------------------ */
 
-type NoteIndex = Map<string, string>; // имя заметки (lower) → путь относительно CONTENT_DIR
+type NoteIndex = Map<string, string>; // имя заметки (lower) → путь от корня контента (через «/»)
 
-function walk(dir: string, out: string[] = []): string[] {
-  if (!fs.existsSync(dir)) return out;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith(".") || entry.name === "_templates") continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walk(full, out);
-    else out.push(full);
-  }
-  return out;
-}
-
-function indexNotes(roadmapDir: string): NoteIndex {
+function indexNotes(roadmapSlug: string): NoteIndex {
   const index: NoteIndex = new Map();
-  for (const file of walk(roadmapDir)) {
-    if (!file.endsWith(".md") || path.basename(file) === ROADMAP_FILE) continue;
-    const rel = path.relative(CONTENT_DIR, file);
-    const base = path.basename(file, ".md");
+  for (const rel of listContentFiles(`roadmaps/${roadmapSlug}`)) {
+    if (!rel.endsWith(".md") || path.posix.basename(rel) === ROADMAP_FILE) continue;
+    const base = path.posix.basename(rel, ".md");
     index.set(base.toLowerCase(), rel);
-    const { data } = parseNote(fs.readFileSync(file, "utf8"));
+    const { data } = parseNote(readContent(rel));
     const aliases: unknown[] = Array.isArray(data.aliases) ? data.aliases : [];
     for (const a of [data.title, ...aliases]) {
       if (typeof a === "string" && !index.has(a.toLowerCase())) index.set(a.toLowerCase(), rel);
@@ -85,7 +84,7 @@ function parseNote(src: string): { data: Record<string, unknown>; content: strin
 }
 
 function readFrontmatter(rel: string): Record<string, unknown> {
-  return parseNote(fs.readFileSync(path.join(CONTENT_DIR, rel), "utf8")).data;
+  return parseNote(readContent(rel)).data;
 }
 
 /* ------------------------------------------------------------------ */
@@ -96,18 +95,21 @@ const WIKI_ITEM = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/;
 const OPTIONAL_TAG = /(^|\s)#(optional|необязательно|доп)\b/iu;
 
 export function listRoadmapSlugs(): string[] {
-  if (!fs.existsSync(ROADMAPS_DIR)) return [];
-  return fs
-    .readdirSync(ROADMAPS_DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && fs.existsSync(path.join(ROADMAPS_DIR, d.name, ROADMAP_FILE)))
-    .map((d) => d.name);
+  return listContentDirs("roadmaps").filter((d) => contentExists(`roadmaps/${d}/${ROADMAP_FILE}`));
 }
 
-export function getRoadmaps(): Roadmap[] {
+/** Все курсы, включая скрытые (для админки и проверок контента). */
+export function getAllRoadmaps(): Roadmap[] {
   return listRoadmapSlugs()
     .map((s) => getRoadmap(s))
     .filter((r): r is Roadmap => !!r)
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+}
+
+/** Курсы для учеников: без скрытых в админке. */
+export function getRoadmaps(): Roadmap[] {
+  const hidden = hiddenCourses();
+  return getAllRoadmaps().filter((r) => !hidden.has(r.slug));
 }
 
 export function getRoadmap(slug: string): Roadmap | null {
@@ -120,12 +122,11 @@ export function getRoadmap(slug: string): Roadmap | null {
 
 function loadRoadmap(slug: string): Roadmap | null {
   if (!/^[a-z0-9-]+$/.test(slug)) return null;
-  const dir = path.join(ROADMAPS_DIR, slug);
-  const file = path.join(dir, ROADMAP_FILE);
-  if (!fs.existsSync(file)) return null;
+  const file = `roadmaps/${slug}/${ROADMAP_FILE}`;
+  if (!contentExists(file)) return null;
 
-  const { data, content } = parseNote(fs.readFileSync(file, "utf8"));
-  const notes = indexNotes(dir);
+  const { data, content } = parseNote(readContent(file));
+  const notes = indexNotes(slug);
   const sections: Section[] = [];
   const topics: TopicRef[] = [];
   const usedSlugs = new Set<string>();
@@ -294,7 +295,7 @@ function loadTopic(roadmap: Roadmap, ref: TopicRef, warn: (m: string) => void): 
   };
   if (!ref.notePath) return base;
 
-  const note = parseNote(fs.readFileSync(path.join(CONTENT_DIR, ref.notePath), "utf8"));
+  const note = parseNote(readContent(ref.notePath));
   if (note.error) warn(`frontmatter не разобран (${note.error}) — значения с «: » возьмите в кавычки`);
   const { data, content } = note;
   const parts = splitNote(content);
@@ -349,8 +350,8 @@ function loadTopic(roadmap: Roadmap, ref: TopicRef, warn: (m: string) => void): 
 export function findAttachment(name: string): string | null {
   const clean = path.basename(name.replace(/\\/g, "/"));
   if (!clean || clean.startsWith(".") || !/\.(png|jpe?g|gif|webp|svg|avif|pdf)$/i.test(clean)) return null;
-  for (const file of walk(CONTENT_DIR)) {
-    if (path.basename(file) === clean) return file;
+  for (const rel of listContentFiles()) {
+    if (path.posix.basename(rel) === clean) return contentPath(rel);
   }
   return null;
 }

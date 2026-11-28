@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Archive, ArchiveRestore, ArrowRight, Check, Flame } from "lucide-react";
 import { archiveLearning } from "@/app/actions/enrollment";
-import { getRoadmap } from "@/lib/content";
+import { getRoadmap, isCourseHidden } from "@/lib/content";
 import { getEnrollments } from "@/lib/enrollment";
 import { buildView } from "@/lib/roadmap-view";
 import { requireUser } from "@/lib/session";
@@ -56,7 +56,7 @@ export default async function LearningPage() {
   const items = (
     await Promise.all(
       enrollments.map(async (e) => {
-        const roadmap = getRoadmap(e.roadmap);
+        const roadmap = isCourseHidden(e.roadmap) ? null : getRoadmap(e.roadmap);
         return roadmap ? { enrollment: e, view: await buildView(roadmap, user.id) } : null;
       }),
     )

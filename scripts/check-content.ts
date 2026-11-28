@@ -2,10 +2,10 @@
  * Проверка контента: npm run content:check
  * Показывает статистику роадмапов, темы без заметок и ошибки в тестах.
  */
-import { getRoadmaps, getTopic } from "../src/lib/content";
+import { getAllRoadmaps, getTopic } from "../src/lib/content";
 
 let problems = 0;
-const roadmaps = getRoadmaps();
+const roadmaps = getAllRoadmaps();
 if (roadmaps.length === 0) {
   console.log("Роадмапов не найдено: нужна папка content/roadmaps/<slug>/roadmap.md");
   process.exit(1);

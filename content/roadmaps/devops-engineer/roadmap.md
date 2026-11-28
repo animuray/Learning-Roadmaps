@@ -1,12 +1,12 @@
 ---
-title: DevOps-инженер — от Git до Kubernetes
+title: DevOps-инженер
 description: Полный путь DevOps-инженера по порядку роадмапа «Просто DevOps» — Git, Linux, сети, Docker, CI/CD, Ansible, Kubernetes, затем базы, мониторинг, логи, облака, очереди, Terraform, GitOps и Vault, а в конце — поиск работы. В каждом блоке теория, лаборатории в терминале, практика на своём проекте, разбор аварий «Сломанный сервер» и вопросы с собеседований.
 mode: sequential
 passScore: 80
 order: 0
 ---
 
-# DevOps-инженер — от Git до Kubernetes
+# DevOps-инженер
 
 ## Git
 Конфиги, пайплайны и манифесты — это код. Git — фундамент, учится параллельно со всем остальным.

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Route } from "lucide-react";
+import { isAdmin } from "@/lib/admin";
 import { getReviewSummary } from "@/lib/review";
 import { getCurrentUser } from "@/lib/session";
 import type { Theme } from "@/lib/theme";
@@ -9,6 +10,7 @@ import { UserMenu } from "./user-menu";
 export async function SiteHeader({ theme }: { theme: Theme }) {
   const user = await getCurrentUser();
   const due = user ? (await getReviewSummary(user.id)).due : 0;
+  const admin = await isAdmin();
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
@@ -30,6 +32,11 @@ export async function SiteHeader({ theme }: { theme: Theme }) {
           <Link href="/leaderboard" className="hover:text-fg">
             Лидеры
           </Link>
+          {admin && (
+            <Link href="/admin" className="hover:text-fg">
+              Админка
+            </Link>
+          )}
           {user && (
             <Link href="/review" className="flex items-center gap-1.5 hover:text-fg">
               Повторение
